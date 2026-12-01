@@ -1,0 +1,1993 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>เกมงูกินผลส้ม - Snake Orange</title>
+    <!-- โหลด Tailwind CSS สำหรับจัดเลย์เอาต์ที่ยืดหยุ่นและรองรับทุกหน้าจอ -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- โหลดฟอนต์ Prompt จาก Google Fonts เพื่อความสวยงามและอ่านง่ายในภาษาไทย -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        /* ตั้งค่าฟอนต์หลักและป้องกันการเลื่อนหน้าจอโดยไม่ตั้งใจบนมือถือขณะปัดนิ้ว */
+        * {
+            font-family: 'Prompt', sans-serif;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: radial-gradient(circle at top, #1b4332 0%, #081c15 100%);
+            min-height: 100vh;
+            margin: 0;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* กรอบกระดานเกมพร้อมเงาเรืองแสงแบบสวนส้ม */
+        .game-board-frame {
+            background: linear-gradient(145deg, #2d6a4f, #1b4332);
+            padding: 10px;
+            border-radius: 24px;
+            box-shadow: 
+                0 20px 50px rgba(0, 0, 0, 0.55),
+                inset 0 2px 4px rgba(255, 255, 255, 0.2),
+                0 0 0 3px #40916c;
+            position: relative;
+        }
+
+        /* ตั้งค่า Canvas ให้ขยายเต็มพื้นที่กรอบอย่างสมส่วน */
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 16px;
+            background-color: #d8f3dc;
+            touch-action: none; /* ป้องกันการเลื่อนหน้าจอเมื่อปัดบนกระดานเกม */
+        }
+
+        /* สไตล์ปุ่มกดแบบ 3D Bubble สำหรับเกม */
+        .game-btn {
+            background: linear-gradient(180deg, #ff9f1c 0%, #f77f00 100%);
+            border: 2px solid #ffbf69;
+            box-shadow: 0 5px 0 #b35900, 0 8px 15px rgba(0, 0, 0, 0.35);
+            transition: all 0.12s cubic-bezier(0.34, 1.56, 0.64, 1);
+            cursor: pointer;
+        }
+
+        .game-btn:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.06);
+        }
+
+        .game-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #b35900, 0 3px 6px rgba(0, 0, 0, 0.35);
+        }
+
+        /* ปุ่มควบคุมรอง (สีเขียวมรกต) */
+        .secondary-btn {
+            background: linear-gradient(180deg, #40916c 0%, #2d6a4f 100%);
+            border: 2px solid #74c69d;
+            box-shadow: 0 4px 0 #1b4332, 0 6px 12px rgba(0, 0, 0, 0.3);
+            transition: all 0.12s ease;
+            cursor: pointer;
+        }
+
+        .secondary-btn:hover {
+            filter: brightness(1.1);
+        }
+
+        .secondary-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #1b4332;
+        }
+
+        /* ปุ่มลูกศร D-Pad สำหรับหน้าจอสัมผัสและคลิก */
+        .dpad-btn {
+            background: linear-gradient(180deg, #344e41 0%, #1b2621 100%);
+            border: 2px solid #52b788;
+            box-shadow: 0 5px 0 #0d1612, 0 8px 15px rgba(0, 0, 0, 0.4);
+            transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.15s ease;
+            cursor: pointer;
+        }
+
+        .dpad-btn:active, .dpad-btn.active-press {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #0d1612;
+            background: linear-gradient(180deg, #40916c 0%, #2d6a4f 100%);
+        }
+
+        /* ปุ่มเลือกระดับความเร็ว */
+        .speed-pill {
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .speed-pill.selected {
+            background: linear-gradient(180deg, #ff9f1c 0%, #f77f00 100%);
+            color: #ffffff;
+            border-color: #ffbf69;
+            box-shadow: 0 3px 10px rgba(247, 127, 0, 0.45);
+        }
+
+        /* ปุ่มเลือกโหมดการเล่น (เล่นคนเดียว / แข่งกับงูฟ้า) */
+        .mode-pill {
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .mode-pill.selected {
+            background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
+            color: #ffffff;
+            border-color: #7dd3fc;
+            box-shadow: 0 3px 10px rgba(14, 165, 233, 0.45);
+        }
+
+        /* แอนิเมชันเด้งเบาๆ สำหรับไอคอนผลส้ม */
+        @keyframes floatBounce {
+            0%, 100% { transform: translateY(0px) rotate(-4deg); }
+            50% { transform: translateY(-6px) rotate(4deg); }
+        }
+
+        .orange-float {
+            animation: floatBounce 2.2s ease-in-out infinite;
+        }
+
+        /* เอฟเฟกต์ฉากทับซ้อน (Overlay) */
+        .overlay-backdrop {
+            background: rgba(8, 28, 21, 0.84);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            border-radius: 16px;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-3 sm:p-5 text-white">
+
+    <!-- คอนเทนเนอร์หลักของเกม จัดกึ่งกลางหน้าจอและปรับขนาดตามอุปกรณ์ -->
+    <div class="w-full max-w-[500px] flex flex-col items-center gap-3 sm:gap-4">
+
+        <!-- ส่วนหัวเกม: ชื่อเกมและแถบแสดงสถานะ (คะแนน, สถิติสูงสุด, ความยาวตัวงู) -->
+        <header class="w-full flex flex-col gap-2.5">
+            <div class="flex items-center justify-between px-1">
+                <div class="flex items-center gap-2.5">
+                    <!-- ไอคอน SVG ผลส้มสดใส -->
+                    <div class="orange-float w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center bg-emerald-900/80 rounded-2xl border border-emerald-500/40 shadow-lg">
+                        <svg viewBox="0 0 64 64" class="w-8 h-8">
+                            <circle cx="32" cy="36" r="22" fill="#f77f00"/>
+                            <circle cx="32" cy="36" r="19" fill="#ff9f1c"/>
+                            <ellipse cx="24" cy="28" rx="5" ry="3" transform="rotate(-30 24 28)" fill="#ffbf69" opacity="0.85"/>
+                            <path d="M32 15 Q34 8 38 6" stroke="#582f0e" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+                            <path d="M33 13 C42 8, 50 14, 44 20 C39 22, 34 17, 33 13 Z" fill="#40916c"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-amber-300 drop-shadow">
+                            งูกินผลส้ม
+                        </h1>
+                        <p class="text-xs text-emerald-200/80">ยิ่งกินส้ม ตัวจะยิ่งยาวขึ้น!</p>
+                    </div>
+                </div>
+
+                <!-- ปุ่มควบคุมเสียงและหยุดชั่วคราว (อยู่นอก Canvas) -->
+                <div class="flex items-center gap-2">
+                    <button id="soundToggleBtn" type="button" aria-label="เปิด/ปิดเสียง"
+                        class="secondary-btn p-2.5 rounded-xl text-white flex items-center justify-center"
+                        title="เปิด/ปิดเสียงเอฟเฟกต์">
+                        <!-- ไอคอนลำโพง -->
+                        <svg id="soundOnIcon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                        </svg>
+                        <svg id="soundOffIcon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden text-rose-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                        </svg>
+                    </button>
+
+                    <button id="pauseBtn" type="button" aria-label="หยุดชั่วคราว"
+                        class="secondary-btn p-2.5 rounded-xl text-white flex items-center justify-center"
+                        title="หยุดชั่วคราว (Space)">
+                        <svg id="pauseIcon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 9v6m4-6v6" />
+                        </svg>
+                        <svg id="playIcon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden text-amber-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- แถบแสดงคะแนนและสถิติ 3 ช่อง -->
+            <div class="grid grid-cols-3 gap-2 sm:gap-3">
+                <div class="bg-emerald-950/80 border border-emerald-600/40 rounded-2xl px-3 py-2 flex flex-col items-center shadow-inner">
+                    <span id="scoreLabel" class="text-[11px] sm:text-xs text-emerald-300 font-medium">คะแนน</span>
+                    <span id="scoreDisplay" class="text-lg sm:text-xl font-extrabold text-amber-400 leading-tight">0</span>
+                </div>
+                <div class="bg-emerald-950/80 border border-emerald-600/40 rounded-2xl px-3 py-2 flex flex-col items-center shadow-inner">
+                    <span class="text-[11px] sm:text-xs text-emerald-300 font-medium">ความยาวงู</span>
+                    <div class="flex items-baseline gap-1">
+                        <span id="lengthDisplay" class="text-lg sm:text-xl font-extrabold text-lime-300 leading-tight">3</span>
+                        <span class="text-[11px] text-emerald-300/80">ข้อ</span>
+                    </div>
+                </div>
+                <div class="bg-emerald-950/80 border border-emerald-600/40 rounded-2xl px-3 py-2 flex flex-col items-center shadow-inner">
+                    <span id="thirdStatLabel" class="text-[11px] sm:text-xs text-emerald-300 font-medium">สถิติสูงสุด</span>
+                    <span id="highScoreDisplay" class="text-lg sm:text-xl font-extrabold text-white leading-tight">0</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- พื้นที่กระดานเกม (อัตราส่วน 1:1 จัตุรัส ยืดหยุ่นตามความกว้างหน้าจอ) -->
+        <main class="w-full aspect-square game-board-frame">
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- หน้าจอเริ่มต้นเกม (Start Overlay) -->
+            <div id="startOverlay" class="overlay-backdrop absolute inset-[10px] flex flex-col items-center justify-center p-4 sm:p-5 text-center z-10">
+                <div class="w-12 h-12 sm:w-16 sm:h-16 mb-2 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center shadow-xl border-2 border-amber-200 orange-float">
+                    <svg viewBox="0 0 64 64" class="w-9 h-9 sm:w-12 sm:h-12">
+                        <circle cx="32" cy="36" r="22" fill="#ea580c"/>
+                        <circle cx="32" cy="36" r="19" fill="#fb923c"/>
+                        <ellipse cx="24" cy="28" rx="5" ry="3" transform="rotate(-30 24 28)" fill="#fed7aa" opacity="0.9"/>
+                        <path d="M32 15 Q34 8 38 6" stroke="#431407" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+                        <path d="M33 13 C42 8, 50 14, 44 20 C39 22, 34 17, 33 13 Z" fill="#22c55e"/>
+                    </svg>
+                </div>
+
+                <h2 class="text-xl sm:text-2xl font-extrabold text-white mb-1">พร้อมออกล่าผลส้มหรือยัง?</h2>
+                <p id="modeDescText" class="text-[11px] sm:text-xs text-emerald-200 mb-3 max-w-xs leading-relaxed">
+                    กิน <span class="text-amber-300 font-semibold">ผลส้ม</span> เพื่อเพิ่มคะแนนและขยายตัวให้ยาวขึ้น ระวังขอบสนาม หางตัวเอง และ <span class="text-rose-300 font-semibold">เจ้าด้วงหนาม</span>!
+                </p>
+
+                <!-- ตัวเลือกโหมดการเล่น -->
+                <div class="w-full max-w-xs mb-2.5">
+                    <p class="text-[11px] text-sky-300 mb-1 font-semibold">เลือกโหมดการเล่น:</p>
+                    <div class="grid grid-cols-2 gap-1.5 bg-emerald-950/90 p-1 rounded-2xl border border-emerald-700/60">
+                        <button type="button" data-mode="SOLO" class="mode-pill selected py-1.5 px-2 rounded-xl text-xs font-bold text-emerald-200 border border-transparent">
+                            🐍 เล่นคนเดียว
+                        </button>
+                        <button type="button" data-mode="VS" class="mode-pill py-1.5 px-2 rounded-xl text-xs font-bold text-emerald-200 border border-transparent">
+                            ⚔️ แข่งกับงูฟ้า
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ตัวเลือกระดับความเร็วเริ่มต้น -->
+                <div class="w-full max-w-xs mb-3.5">
+                    <p class="text-[11px] text-emerald-300 mb-1 font-semibold">เลือกระดับความเร็วเริ่มต้น:</p>
+                    <div class="grid grid-cols-3 gap-1.5 bg-emerald-950/90 p-1 rounded-2xl border border-emerald-700/60">
+                        <button type="button" data-speed="165" class="speed-pill py-1.5 px-2 rounded-xl text-xs font-bold text-emerald-200 border border-transparent">
+                            ชิลล์ๆ
+                        </button>
+                        <button type="button" data-speed="125" class="speed-pill selected py-1.5 px-2 rounded-xl text-xs font-bold text-emerald-200 border border-transparent">
+                            ปานกลาง
+                        </button>
+                        <button type="button" data-speed="90" class="speed-pill py-1.5 px-2 rounded-xl text-xs font-bold text-emerald-200 border border-transparent">
+                            เร็วแรง
+                        </button>
+                    </div>
+                </div>
+
+                <button id="startBtn" type="button" class="game-btn px-7 py-2.5 sm:py-3 rounded-2xl text-base sm:text-lg font-extrabold text-white tracking-wide flex items-center gap-2">
+                    <span>เริ่มเล่นเกม</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- หน้าจอหยุดชั่วคราว (Pause Overlay) -->
+            <div id="pauseOverlay" class="overlay-backdrop absolute inset-[10px] hidden flex-col items-center justify-center p-5 text-center z-10">
+                <div class="w-14 h-14 mb-3 rounded-2xl bg-emerald-800/90 border-2 border-emerald-400 flex items-center justify-center text-amber-300">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10 9v6m4-6v6" />
+                    </svg>
+                </div>
+                <h2 class="text-2xl font-extrabold text-white mb-1">หยุดเกมชั่วคราว</h2>
+                <p class="text-xs sm:text-sm text-emerald-200 mb-5">พักหายใจสักครู่ แล้วลุยกินส้มกันต่อ!</p>
+                <div class="flex flex-wrap items-center justify-center gap-3">
+                    <button id="resumeBtn" type="button" class="game-btn px-6 py-3 rounded-2xl text-base font-bold text-white">
+                        เล่นต่อเลย
+                    </button>
+                    <button id="pauseRestartBtn" type="button" class="secondary-btn px-5 py-3 rounded-2xl text-base font-bold text-white">
+                        เริ่มใหม่
+                    </button>
+                </div>
+            </div>
+
+            <!-- หน้าจอจบเกม (Game Over Overlay) -->
+            <div id="gameOverOverlay" class="overlay-backdrop absolute inset-[10px] hidden flex-col items-center justify-center p-5 text-center z-10">
+                <div class="px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/50 text-rose-300 text-xs font-bold mb-2">
+                    อุ๊ย! จบรอบการแข่งขัน
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-1">จบเกม!</h2>
+                <p id="gameOverReason" class="text-xs sm:text-sm text-emerald-200 mb-3">เจ้างูชนขอบสนามเข้าอย่างจัง</p>
+
+                <!-- แถบสรุปผลแพ้-ชนะสำหรับโหมดแข่งกับงูคู่แข่ง -->
+                <div id="vsResultBanner" class="hidden mb-3 px-4 py-1.5 rounded-full text-xs font-extrabold border"></div>
+
+                <!-- สรุปผลการเล่น -->
+                <div class="w-full max-w-xs bg-emerald-950/90 border border-emerald-600/50 rounded-2xl p-3.5 mb-4 grid grid-cols-3 gap-2">
+                    <div class="flex flex-col items-center">
+                        <span id="finalScoreLabel" class="text-[11px] text-emerald-300">คะแนนรวม</span>
+                        <span id="finalScore" class="text-xl font-extrabold text-amber-400">0</span>
+                    </div>
+                    <div class="flex flex-col items-center border-x border-emerald-800">
+                        <span class="text-[11px] text-emerald-300">กินส้มไป</span>
+                        <span id="finalOranges" class="text-xl font-extrabold text-orange-300">0</span>
+                    </div>
+                    <div class="flex flex-col items-center">
+                        <span id="finalThirdLabel" class="text-[11px] text-emerald-300">ความยาว</span>
+                        <span id="finalLength" class="text-xl font-extrabold text-lime-300">3</span>
+                    </div>
+                </div>
+
+                <div id="newRecordBadge" class="hidden mb-4 px-4 py-1.5 rounded-full bg-amber-400/20 border border-amber-300 text-amber-300 text-xs font-bold animate-bounce">
+                    🎉 ทำลายสถิติสูงสุดใหม่!
+                </div>
+
+                <button id="restartBtn" type="button" class="game-btn px-8 py-3.5 rounded-2xl text-lg font-extrabold text-white flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    <span>เล่นอีกครั้ง</span>
+                </button>
+            </div>
+        </main>
+
+        <!-- แผงปุ่มควบคุมทิศทาง (D-Pad) วางด้านล่างกึ่งกลางนอก Canvas เพื่อให้กดง่ายบนมือถือและแท็บเล็ต -->
+        <section class="w-full flex flex-col items-center gap-2 pt-1">
+            <div class="grid grid-cols-3 gap-2.5 w-[210px] sm:w-[230px]">
+                <div></div>
+                <button type="button" id="btnUp" data-dir="UP" aria-label="ขึ้น"
+                    class="dpad-btn h-14 sm:h-15 rounded-2xl flex items-center justify-center text-emerald-100">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
+                    </svg>
+                </button>
+                <div></div>
+
+                <button type="button" id="btnLeft" data-dir="LEFT" aria-label="ซ้าย"
+                    class="dpad-btn h-14 sm:h-15 rounded-2xl flex items-center justify-center text-emerald-100">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                    </svg>
+                </button>
+                <button type="button" id="btnDown" data-dir="DOWN" aria-label="ลง"
+                    class="dpad-btn h-14 sm:h-15 rounded-2xl flex items-center justify-center text-emerald-100">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                </button>
+                <button type="button" id="btnRight" data-dir="RIGHT" aria-label="ขวา"
+                    class="dpad-btn h-14 sm:h-15 rounded-2xl flex items-center justify-center text-emerald-100">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                    </svg>
+                </button>
+            </div>
+            <p class="text-[11px] sm:text-xs text-emerald-300/75 text-center">
+                ใช้ปุ่มลูกศรบนคีย์บอร์ด (W A S D), ปัดนิ้วบนกระดาน หรือกดปุ่มด้านบนเพื่อควบคุม
+            </p>
+        </section>
+
+    </div>
+
+    <script>
+        /**
+         * คลาส SoundEngine สำหรับสร้างเสียงเอฟเฟกต์ด้วย Web Audio API
+         * ไม่ต้องพึ่งพาไฟล์เสียงภายนอก ทำงานได้ทันทีและเบาเครื่อง
+         */
+        class SoundEngine {
+            constructor() {
+                this.enabled = true;
+                this.ctx = null;
+            }
+
+            // เริ่มต้น AudioContext เมื่อผู้ใช้โต้ตอบครั้งแรกตามนโยบายเบราว์เซอร์
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        this.ctx = new AudioContext();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+            }
+
+            toggle() {
+                this.enabled = !this.enabled;
+                return this.enabled;
+            }
+
+            // เสียงเคี้ยว/กินผลส้มสดชื่น
+            playEat(isGolden = false) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc.type = isGolden ? 'triangle' : 'sine';
+                    osc.frequency.setValueAtTime(isGolden ? 520 : 380, now);
+                    osc.frequency.exponentialRampToValueAtTime(isGolden ? 1040 : 760, now + 0.14);
+
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } catch (e) {
+                    // ข้ามข้อผิดพลาดหากอุปกรณ์ไม่รองรับเสียง
+                }
+            }
+
+            // เสียงเปลี่ยนทิศทางเบาๆ
+            playTurn() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(210, now);
+                    osc.frequency.exponentialRampToValueAtTime(260, now + 0.04);
+
+                    gain.gain.setValueAtTime(0.05, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now);
+                    osc.stop(now + 0.05);
+                } catch (e) {}
+            }
+
+            // เสียงเมื่อชนและจบเกม
+            playGameOver() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(280, now);
+                    osc.frequency.exponentialRampToValueAtTime(75, now + 0.42);
+
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now);
+                    osc.stop(now + 0.45);
+                } catch (e) {}
+            }
+
+            // เสียงเตือนเมื่อเจ้าด้วงหนาม (ศัตรู) ปรากฏตัวในสวนส้ม
+            playEnemyAlert() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(320, now);
+                    osc.frequency.setValueAtTime(240, now + 0.08);
+                    osc.frequency.exponentialRampToValueAtTime(420, now + 0.2);
+
+                    gain.gain.setValueAtTime(0.16, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now);
+                    osc.stop(now + 0.22);
+                } catch (e) {}
+            }
+
+            // เสียงเมื่อเจ้างูคู่แข่ง (งูฟ้า) แย่งกินผลส้มได้
+            playRivalEat() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(460, now);
+                    osc.frequency.exponentialRampToValueAtTime(290, now + 0.12);
+
+                    gain.gain.setValueAtTime(0.13, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now);
+                    osc.stop(now + 0.13);
+                } catch (e) {}
+            }
+        }
+
+        /**
+         * คลาสหลักสำหรับควบคุมเกมงูกินผลส้ม (SnakeOrangeGame)
+         */
+        class SnakeOrangeGame {
+            constructor() {
+                // อ้างอิง Element หลักในหน้าเว็บ
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.sound = new SoundEngine();
+
+                // ค่าคงที่ของตารางเกม (20x20 ช่อง)
+                this.gridSize = 20;
+                this.cellSize = 24; // จะถูกคำนวณใหม่อัตโนมัติตามขนาดจอจริง
+
+                // สถานะของเกม: 'START', 'PLAYING', 'PAUSED', 'GAMEOVER'
+                this.state = 'START';
+
+                // โหมดการเล่น: 'SOLO' (เล่นคนเดียว) หรือ 'VS' (แข่งกับงูสีฟ้า)
+                this.gameMode = 'SOLO';
+
+                // ข้อมูลตัวงูและการเคลื่อนที่
+                this.snake = [];
+                this.direction = { x: 1, y: 0 };
+                this.inputQueue = []; // คิวคำสั่งทิศทางป้องกันการกดรัวแล้วงูหันกลับชนคอตัวเอง
+
+                // ข้อมูลเจ้างูคู่แข่ง (โหมด VS)
+                this.rivalSnake = [];
+                this.rivalDirection = { x: -1, y: 0 };
+                this.rivalScore = 0;
+                this.rivalRespawnAt = 0;
+                this.rivalSpawnPoint = null;
+
+                // ข้อมูลผลส้มและโบนัสส้มทองคำ
+                this.oranges = [{ x: 14, y: 10 }];
+                this.goldenOrange = null; // { x, y, expiresAt, duration }
+                this.orangesEaten = 0;
+
+                // ข้อมูลศัตรู (เจ้าด้วงหนาม) และวงเตือนก่อนศัตรูเกิด
+                this.enemies = [];
+                this.enemyWarnings = [];
+                this.enemyMoveCounter = 0;
+
+                // คะแนนและความเร็ว
+                this.score = 0;
+                this.highScore = this.loadHighScore();
+                this.baseMoveInterval = 125; // มิลลิวินาทีต่อ 1 ช่อง
+                this.currentMoveInterval = 125;
+                this.lastMoveTime = 0;
+
+                // เอฟเฟกต์อนุภาคน้ำส้มกระจายและตัวเลขคะแนนลอยขึ้น
+                this.particles = [];
+                this.floatingTexts = [];
+
+                // ข้อมูลสำหรับการปัดนิ้วบนมือถือ (Swipe)
+                this.touchStartX = 0;
+                this.touchStartY = 0;
+
+                // ผูกเหตุการณ์ต่างๆ และปรับขนาด Canvas ให้คมชัด
+                this.bindEvents();
+                this.resizeCanvas();
+                this.updateHUD();
+
+                // เริ่มลูปการวาดภาพหลัก
+                requestAnimationFrame((ts) => this.loop(ts));
+            }
+
+            // โหลดสถิติสูงสุดจาก localStorage อย่างปลอดภัย
+            loadHighScore() {
+                try {
+                    const saved = localStorage.getItem('snake_orange_highscore');
+                    return saved ? parseInt(saved, 10) || 0 : 0;
+                } catch (e) {
+                    return 0;
+                }
+            }
+
+            // บันทึกสถิติสูงสุดลง localStorage
+            saveHighScore(value) {
+                try {
+                    localStorage.setItem('snake_orange_highscore', String(value));
+                } catch (e) {}
+            }
+
+            // ปรับขนาด Canvas แบบ Responsive และรองรับหน้าจอความละเอียดสูง (Retina / DPR)
+            resizeCanvas() {
+                const rect = this.canvas.parentElement.getBoundingClientRect();
+                // ลบ padding 20px (ซ้าย 10 + ขวา 10) ของกรอบ
+                const displaySize = Math.max(240, Math.floor(rect.width - 20));
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+                this.canvas.width = displaySize * dpr;
+                this.canvas.height = displaySize * dpr;
+                this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                this.boardPixelSize = displaySize;
+                this.cellSize = displaySize / this.gridSize;
+
+                // วาดหน้าจอใหม่ทันทีหลังปรับขนาด
+                this.render(performance.now());
+            }
+
+            // ตั้งค่าเริ่มต้นสำหรับรอบการเล่นใหม่
+            startNewGame() {
+                this.sound.init();
+
+                if (this.gameMode === 'VS') {
+                    // โหมดแข่งกับงูฟ้า: งูเขียวอยู่ซีกบนซ้าย งูฟ้าอยู่ซีกล่างขวา
+                    this.snake = [
+                        { x: 5, y: 6 },
+                        { x: 4, y: 6 },
+                        { x: 3, y: 6 }
+                    ];
+                    this.direction = { x: 1, y: 0 };
+
+                    this.rivalSnake = [
+                        { x: 14, y: 13 },
+                        { x: 15, y: 13 },
+                        { x: 16, y: 13 }
+                    ];
+                    this.rivalDirection = { x: -1, y: 0 };
+                } else {
+                    // โหมดเล่นคนเดียว: กำหนดตำแหน่งงูเริ่มต้นความยาว 3 ข้อ กลางกระดาน
+                    const startX = 6;
+                    const startY = Math.floor(this.gridSize / 2);
+                    this.snake = [
+                        { x: startX, y: startY },
+                        { x: startX - 1, y: startY },
+                        { x: startX - 2, y: startY }
+                    ];
+                    this.direction = { x: 1, y: 0 };
+                    this.rivalSnake = [];
+                }
+
+                this.inputQueue = [];
+                this.score = 0;
+                this.rivalScore = 0;
+                this.rivalRespawnAt = 0;
+                this.rivalSpawnPoint = null;
+                this.orangesEaten = 0;
+                this.currentMoveInterval = this.baseMoveInterval;
+                this.oranges = [];
+                this.goldenOrange = null;
+                this.enemies = [];
+                this.enemyWarnings = [];
+                this.enemyMoveCounter = 0;
+                this.particles = [];
+                this.floatingTexts = [];
+
+                // เติมผลส้มลงกระดาน (1 ลูกในโหมดเดี่ยว, 2 ลูกในโหมดแข่งกัน)
+                this.spawnOrange();
+                // ส่งเจ้าด้วงหนามตัวแรกเข้าสู่สวนส้มพร้อมสัญญาณเตือนล่วงหน้า
+                this.scheduleEnemySpawn(performance.now(), true);
+                this.updateHUD();
+
+                // ซ่อนหน้าต่าง Overlay ทั้งหมด
+                this.hideAllOverlays();
+                this.updatePauseIcon(false);
+
+                this.state = 'PLAYING';
+                this.lastMoveTime = performance.now();
+            }
+
+            // สุ่มตำแหน่งเกิดของผลส้ม โดยไม่ให้ทับตัวงูทั้งสองฝ่าย ส้มลูกอื่น หรือศัตรู
+            spawnOrange(replaceIndex = null) {
+                const targetCount = this.gameMode === 'VS' ? 2 : 1;
+
+                const pickEmptyCell = () => {
+                    const emptyCells = [];
+                    for (let x = 0; x < this.gridSize; x++) {
+                        for (let y = 0; y < this.gridSize; y++) {
+                            const onSnake = this.snake.some(seg => seg.x === x && seg.y === y);
+                            const onRival = this.rivalSnake.some(seg => seg.x === x && seg.y === y);
+                            const onOrange = this.oranges.some(o => o.x === x && o.y === y);
+                            const onGolden = this.goldenOrange && this.goldenOrange.x === x && this.goldenOrange.y === y;
+                            const onEnemy = this.enemies.some(e => e.x === x && e.y === y);
+                            if (!onSnake && !onRival && !onOrange && !onGolden && !onEnemy) {
+                                emptyCells.push({ x, y });
+                            }
+                        }
+                    }
+                    if (emptyCells.length === 0) return null;
+                    return emptyCells[Math.floor(Math.random() * emptyCells.length)];
+                };
+
+                if (replaceIndex !== null && replaceIndex >= 0 && replaceIndex < this.oranges.length) {
+                    const cell = pickEmptyCell();
+                    if (cell) {
+                        this.oranges[replaceIndex] = cell;
+                    } else {
+                        this.oranges.splice(replaceIndex, 1);
+                    }
+                }
+
+                while (this.oranges.length < targetCount) {
+                    const cell = pickEmptyCell();
+                    if (!cell) break;
+                    this.oranges.push(cell);
+                }
+            }
+
+            // สุ่มเกิดส้มทองคำพิเศษ (ให้คะแนน +30 และมีเวลาจำกัด)
+            spawnGoldenOrange() {
+                const emptyCells = [];
+                for (let x = 0; x < this.gridSize; x++) {
+                    for (let y = 0; y < this.gridSize; y++) {
+                        const onSnake = this.snake.some(seg => seg.x === x && seg.y === y);
+                        const onRival = this.rivalSnake.some(seg => seg.x === x && seg.y === y);
+                        const onNormal = this.oranges.some(o => o.x === x && o.y === y);
+                        if (!onSnake && !onRival && !onNormal) {
+                            emptyCells.push({ x, y });
+                        }
+                    }
+                }
+                if (emptyCells.length > 0) {
+                    const idx = Math.floor(Math.random() * emptyCells.length);
+                    const duration = 7000; // อยู่ได้ 7 วินาที
+                    this.goldenOrange = {
+                        x: emptyCells[idx].x,
+                        y: emptyCells[idx].y,
+                        expiresAt: performance.now() + duration,
+                        duration: duration
+                    };
+                }
+            }
+
+            // จองจุดเกิดของศัตรู (เจ้าด้วงหนาม) พร้อมสัญญาณเตือนล่วงหน้าเพื่อความยุติธรรม
+            scheduleEnemySpawn(now, isInitial = false) {
+                const head = this.snake[0] || { x: 6, y: 10 };
+                const rivalHead = this.rivalSnake[0];
+                const safeCells = [];
+
+                for (let x = 0; x < this.gridSize; x++) {
+                    for (let y = 0; y < this.gridSize; y++) {
+                        // เว้นระยะห่างจากหัวงูอย่างน้อย 5 ช่อง ไม่ให้เกิดตัดหน้ากระชั้นชิด
+                        const distToHead = Math.abs(x - head.x) + Math.abs(y - head.y);
+                        if (distToHead < 5) continue;
+
+                        if (rivalHead) {
+                            const distToRival = Math.abs(x - rivalHead.x) + Math.abs(y - rivalHead.y);
+                            if (distToRival < 4) continue;
+                        }
+
+                        const onSnake = this.snake.some(seg => seg.x === x && seg.y === y);
+                        const onRival = this.rivalSnake.some(seg => seg.x === x && seg.y === y);
+                        const onOrange = this.oranges.some(o => o.x === x && o.y === y) ||
+                            (this.goldenOrange && this.goldenOrange.x === x && this.goldenOrange.y === y);
+                        const onEnemy = this.enemies.some(e => e.x === x && e.y === y);
+                        const onWarning = this.enemyWarnings.some(w => w.x === x && w.y === y);
+
+                        if (!onSnake && !onRival && !onOrange && !onEnemy && !onWarning) {
+                            safeCells.push({ x, y });
+                        }
+                    }
+                }
+
+                if (safeCells.length > 0) {
+                    const chosen = safeCells[Math.floor(Math.random() * safeCells.length)];
+                    const duration = isInitial ? 1200 : 1800;
+                    this.enemyWarnings.push({
+                        x: chosen.x,
+                        y: chosen.y,
+                        spawnAt: now + duration,
+                        duration: duration
+                    });
+                }
+            }
+
+            // ตรวจสอบสัญญาณเตือนและเสกเจ้าด้วงหนามเมื่อครบเวลา
+            updateEnemyWarnings(now) {
+                const head = this.snake[0];
+                for (let i = this.enemyWarnings.length - 1; i >= 0; i--) {
+                    const warn = this.enemyWarnings[i];
+                    if (now >= warn.spawnAt) {
+                        // หากหัวงูเลื้อยเข้ามาใกล้จุดเกิดพอดี ให้หน่วงเวลาเพิ่มอีกเล็กน้อยเพื่อความปลอดภัย
+                        const dist = head ? (Math.abs(warn.x - head.x) + Math.abs(warn.y - head.y)) : 10;
+                        if (dist <= 2) {
+                            warn.spawnAt = now + 600;
+                            continue;
+                        }
+
+                        const dirs = [
+                            { x: 1, y: 0 },
+                            { x: -1, y: 0 },
+                            { x: 0, y: 1 },
+                            { x: 0, y: -1 }
+                        ];
+                        const initialDir = dirs[Math.floor(Math.random() * dirs.length)];
+
+                        this.enemies.push({
+                            x: warn.x,
+                            y: warn.y,
+                            dir: initialDir
+                        });
+
+                        this.createEatEffects(warn.x, warn.y, '#f43f5e', 'ด้วงหนาม!');
+                        this.sound.playEnemyAlert();
+                        this.enemyWarnings.splice(i, 1);
+                    }
+                }
+            }
+
+            // เคลื่อนที่ศัตรู (เจ้าด้วงหนาม) บนตารางสวนส้ม (เดินช้ากว่างู 1 จังหวะ)
+            moveEnemies() {
+                this.enemyMoveCounter += 1;
+                if (this.enemyMoveCounter % 2 !== 0) {
+                    return false;
+                }
+
+                const head = this.snake[0];
+                const rivalHead = this.rivalSnake[0];
+                const bodySegments = [
+                    ...this.snake.slice(1),
+                    ...this.rivalSnake.slice(1)
+                ];
+                const allDirs = [
+                    { x: 1, y: 0 },
+                    { x: -1, y: 0 },
+                    { x: 0, y: 1 },
+                    { x: 0, y: -1 }
+                ];
+
+                for (let i = 0; i < this.enemies.length; i++) {
+                    const enemy = this.enemies[i];
+
+                    // กรองทิศทางที่เดินได้ (ไม่ชนขอบสนาม ไม่ชนด้วงตัวอื่น และไม่เดินทะลุลำตัวงู)
+                    const validDirs = allDirs.filter(d => {
+                        const nx = enemy.x + d.x;
+                        const ny = enemy.y + d.y;
+                        if (nx < 0 || nx >= this.gridSize || ny < 0 || ny >= this.gridSize) return false;
+                        if (this.enemies.some((other, idx) => idx !== i && other.x === nx && other.y === ny)) return false;
+                        if (bodySegments.some(seg => seg.x === nx && seg.y === ny)) return false;
+                        return true;
+                    });
+
+                    if (validDirs.length > 0) {
+                        // มีโอกาส 72% ที่จะเดินตรงต่อหากทางข้างหน้ายังว่าง เพื่อให้คาดเดาทิศทางได้
+                        const canGoStraight = validDirs.some(d => d.x === enemy.dir.x && d.y === enemy.dir.y);
+                        let chosenDir;
+
+                        if (canGoStraight && Math.random() < 0.72) {
+                            chosenDir = enemy.dir;
+                        } else {
+                            // หลีกเลี่ยงการหันกลับหลังทันทีเว้นแต่เป็นทางตัน
+                            const nonReverse = validDirs.filter(d => !(d.x === -enemy.dir.x && d.y === -enemy.dir.y));
+                            const pool = nonReverse.length > 0 ? nonReverse : validDirs;
+                            chosenDir = pool[Math.floor(Math.random() * pool.length)];
+                        }
+
+                        enemy.dir = chosenDir;
+                        enemy.x += chosenDir.x;
+                        enemy.y += chosenDir.y;
+
+                        // ตรวจสอบว่าเจ้าด้วงหนามเดินชนหัวงูของผู้เล่นหรือไม่
+                        if (head && enemy.x === head.x && enemy.y === head.y) {
+                            this.triggerGameOver('เจ้างูถูกเจ้าด้วงหนามพุ่งชนเข้าอย่างจัง!');
+                            return true;
+                        }
+
+                        // ตรวจสอบว่าเจ้าด้วงหนามชนหัวงูคู่แข่งหรือไม่
+                        if (rivalHead && enemy.x === rivalHead.x && enemy.y === rivalHead.y) {
+                            this.crashRivalSnake(performance.now(), 'งูฟ้าชนด้วงหนาม!');
+                        }
+                    }
+                }
+
+                return false;
+            }
+
+            // เพิ่มคำสั่งเปลี่ยนทิศทางเข้าคิวอย่างปลอดภัย
+            queueDirection(dirName) {
+                if (this.state !== 'PLAYING') return;
+
+                const dirMap = {
+                    UP: { x: 0, y: -1 },
+                    DOWN: { x: 0, y: 1 },
+                    LEFT: { x: -1, y: 0 },
+                    RIGHT: { x: 1, y: 0 }
+                };
+
+                const nextDir = dirMap[dirName];
+                if (!nextDir) return;
+
+                // อ้างอิงทิศทางล่าสุดในคิว หรือทิศทางปัจจุบันของงู
+                const lastDir = this.inputQueue.length > 0
+                    ? this.inputQueue[this.inputQueue.length - 1]
+                    : this.direction;
+
+                // ห้ามหันกลับหลัง 180 องศา และไม่เพิ่มทิศทางซ้ำซ้อน
+                if ((nextDir.x + lastDir.x === 0 && nextDir.y + lastDir.y === 0) ||
+                    (nextDir.x === lastDir.x && nextDir.y === lastDir.y)) {
+                    return;
+                }
+
+                // จำกัดคิวไม่เกิน 2 คำสั่งล่วงหน้าเพื่อให้ควบคุมแม่นยำ
+                if (this.inputQueue.length < 2) {
+                    this.inputQueue.push(nextDir);
+                    this.sound.playTurn();
+                }
+            }
+
+            // สลับสถานะหยุดชั่วคราว / เล่นต่อ
+            togglePause() {
+                if (this.state === 'PLAYING') {
+                    this.state = 'PAUSED';
+                    this.pauseStartTime = performance.now();
+                    document.getElementById('pauseOverlay').classList.remove('hidden');
+                    document.getElementById('pauseOverlay').classList.add('flex');
+                    this.updatePauseIcon(true);
+                } else if (this.state === 'PAUSED') {
+                    const pausedDuration = this.pauseStartTime ? (performance.now() - this.pauseStartTime) : 0;
+                    // ชดเชยเวลาของส้มทองคำระหว่างหยุดเกม
+                    if (this.goldenOrange && pausedDuration > 0) {
+                        this.goldenOrange.expiresAt += pausedDuration;
+                    }
+                    // ชดเชยเวลาของวงเตือนศัตรูระหว่างหยุดเกม
+                    if (this.enemyWarnings.length > 0 && pausedDuration > 0) {
+                        this.enemyWarnings.forEach(w => { w.spawnAt += pausedDuration; });
+                    }
+                    // ชดเชยเวลาฟื้นตัวของงูคู่แข่งระหว่างหยุดเกม
+                    if (this.rivalRespawnAt > 0 && pausedDuration > 0) {
+                        this.rivalRespawnAt += pausedDuration;
+                    }
+                    this.state = 'PLAYING';
+                    this.lastMoveTime = performance.now();
+                    this.hideAllOverlays();
+                    this.updatePauseIcon(false);
+                }
+            }
+
+            updatePauseIcon(isPaused) {
+                const pauseIcon = document.getElementById('pauseIcon');
+                const playIcon = document.getElementById('playIcon');
+                if (isPaused) {
+                    pauseIcon.classList.add('hidden');
+                    playIcon.classList.remove('hidden');
+                } else {
+                    pauseIcon.classList.remove('hidden');
+                    playIcon.classList.add('hidden');
+                }
+            }
+
+            hideAllOverlays() {
+                ['startOverlay', 'pauseOverlay', 'gameOverOverlay'].forEach(id => {
+                    const el = document.getElementById(id);
+                    el.classList.add('hidden');
+                    el.classList.remove('flex');
+                });
+            }
+
+            // อัปเดตตรรกะการเคลื่อนที่ของงู 1 จังหวะ (Tick)
+            step(now) {
+                // ดึงทิศทางถัดไปจากคิว
+                if (this.inputQueue.length > 0) {
+                    this.direction = this.inputQueue.shift();
+                }
+
+                const head = this.snake[0];
+                const newHead = {
+                    x: head.x + this.direction.x,
+                    y: head.y + this.direction.y
+                };
+
+                // 1. ตรวจสอบการชนขอบสนาม
+                if (newHead.x < 0 || newHead.x >= this.gridSize || newHead.y < 0 || newHead.y >= this.gridSize) {
+                    this.triggerGameOver('เจ้างูเลื้อยชนขอบสวนส้มเข้าอย่างจัง!');
+                    return;
+                }
+
+                // 2. ตรวจสอบการชนลำตัวหรือหางของตัวเอง
+                // หมายเหตุ: ยกเว้นปลายหางสุดที่จะขยับพ้นไปในจังหวะนี้ (ถ้าไม่ได้กินส้ม)
+                const eatenOrangeIdx = this.oranges.findIndex(o => o.x === newHead.x && o.y === newHead.y);
+                const willEatNormal = eatenOrangeIdx !== -1;
+                const willEatGolden = (this.goldenOrange && newHead.x === this.goldenOrange.x && newHead.y === this.goldenOrange.y);
+                const bodyToCheck = (willEatNormal || willEatGolden)
+                    ? this.snake
+                    : this.snake.slice(0, this.snake.length - 1);
+
+                if (bodyToCheck.some(seg => seg.x === newHead.x && seg.y === newHead.y)) {
+                    this.triggerGameOver('เจ้างูเผลอกัดหางตัวเองเข้าแล้ว!');
+                    return;
+                }
+
+                // 3. ตรวจสอบการชนเข้ากับศัตรู (เจ้าด้วงหนาม)
+                if (this.enemies.some(enemy => enemy.x === newHead.x && enemy.y === newHead.y)) {
+                    this.triggerGameOver('เจ้างูเลื้อยชนเจ้าด้วงหนามเข้าอย่างจัง!');
+                    return;
+                }
+
+                // 4. ในโหมด VS: ตรวจสอบการชนเข้ากับเจ้างูสีฟ้า
+                if (this.gameMode === 'VS' && this.rivalSnake.length > 0) {
+                    const rivalHead = this.rivalSnake[0];
+                    // ชนประสานงากับหัวงูคู่แข่ง
+                    if (newHead.x === rivalHead.x && newHead.y === rivalHead.y) {
+                        if (this.snake.length > this.rivalSnake.length) {
+                            this.score += 20;
+                            this.createEatEffects(newHead.x, newHead.y, '#38bdf8', '+20 ชนชนะ!');
+                            this.crashRivalSnake(now, null);
+                        } else {
+                            this.triggerGameOver('ชนประสานงากับเจ้างูสีฟ้าที่ตัวใหญ่กว่า!');
+                            return;
+                        }
+                    } else if (this.rivalSnake.slice(1).some(seg => seg.x === newHead.x && seg.y === newHead.y)) {
+                        this.triggerGameOver('เจ้างูเลื้อยชนลำตัวเจ้างูสีฟ้าเข้าอย่างจัง!');
+                        return;
+                    }
+                }
+
+                // ขยับหัวงูไปยังช่องใหม่
+                this.snake.unshift(newHead);
+
+                // 5. ตรวจสอบการกินผลส้มปกติ
+                if (willEatNormal) {
+                    this.orangesEaten += 1;
+                    this.score += 10;
+                    this.sound.playEat(false);
+
+                    // สร้างเอฟเฟกต์น้ำส้มกระจายและคะแนนลอยขึ้น
+                    this.createEatEffects(newHead.x, newHead.y, '#ff9f1c', '+10');
+
+                    // เพิ่มความเร็วขึ้นเล็กน้อยตามความยาวของงู (ท้าทายขึ้นเรื่อยๆ)
+                    this.currentMoveInterval = Math.max(58, this.baseMoveInterval - (this.orangesEaten * 1.8));
+
+                    // ไม่ตัดหางออก ทำให้งูตัวโต/ยาวขึ้น 1 ข้อ!
+                    this.spawnOrange(eatenOrangeIdx);
+
+                    // ทุกๆ การกินส้ม 4 ลูก มีโอกาส 75% ที่ส้มทองคำโบนัสจะปรากฏขึ้น
+                    if (!this.goldenOrange && this.orangesEaten % 4 === 0 && Math.random() < 0.75) {
+                        this.spawnGoldenOrange();
+                    }
+
+                    // ทุกๆ การกินส้ม 5 ลูก จะเพิ่มเจ้าด้วงหนามเข้ามาลาดตระเวน (สูงสุด 4 ตัว ในโหมดเดี่ยว, 3 ตัว ในโหมดแข่ง)
+                    const maxEnemies = this.gameMode === 'VS' ? 3 : 4;
+                    if (this.orangesEaten % 5 === 0 && (this.enemies.length + this.enemyWarnings.length) < maxEnemies) {
+                        this.scheduleEnemySpawn(now, false);
+                    }
+                } else if (willEatGolden) {
+                    // กินส้มทองคำพิเศษ! ตัวโตขึ้น 2 ข้อรวดและได้โบนัส +30 คะแนน
+                    this.orangesEaten += 1;
+                    this.score += 30;
+                    this.sound.playEat(true);
+                    this.createEatEffects(newHead.x, newHead.y, '#fde047', '+30 โบนัส!');
+
+                    // เพิ่มปล้องหางพิเศษอีก 1 ข้อ (รวมเป็นโตขึ้น 2 ข้อ)
+                    const tail = this.snake[this.snake.length - 1];
+                    this.snake.push({ x: tail.x, y: tail.y });
+
+                    this.goldenOrange = null;
+                } else {
+                    // ถ้าไม่ได้กินส้ม ให้ตัดปลายหางออกเพื่อรักษาความยาวปัจจุบัน
+                    this.snake.pop();
+                }
+
+                // 6. อัปเดตการเคลื่อนที่ของเจ้างูสีฟ้า (คู่แข่ง AI) ในโหมด VS
+                if (this.gameMode === 'VS') {
+                    this.stepRival(now);
+                }
+
+                // ตรวจสอบว่าส้มทองคำหมดเวลาหรือยัง
+                if (this.goldenOrange && now >= this.goldenOrange.expiresAt) {
+                    this.goldenOrange = null;
+                }
+
+                // อัปเดตการเคลื่อนที่ของศัตรูและวงแจ้งเตือนศัตรูใหม่
+                if (this.moveEnemies()) {
+                    return;
+                }
+                this.updateEnemyWarnings(now);
+
+                // อัปเดตสถิติสูงสุด (บันทึกในโหมดเล่นคนเดียว)
+                if (this.gameMode === 'SOLO' && this.score > this.highScore) {
+                    this.highScore = this.score;
+                    this.saveHighScore(this.highScore);
+                }
+
+                this.updateHUD();
+            }
+
+            // ทำให้เจ้างูสีฟ้ามึนงงและรอเกิดใหม่เมื่อชนสิ่งกีดขวาง
+            crashRivalSnake(now, label = 'คู่แข่งชน! +15') {
+                if (this.rivalSnake.length === 0) return;
+                const rHead = this.rivalSnake[0];
+                if (label) {
+                    this.score += 15;
+                    this.createEatEffects(rHead.x, rHead.y, '#38bdf8', label);
+                } else {
+                    this.createEatEffects(rHead.x, rHead.y, '#38bdf8', null);
+                }
+                this.rivalSnake = [];
+                this.rivalRespawnAt = now + 2400;
+                this.rivalSpawnPoint = null;
+            }
+
+            // คำนวณและเคลื่อนที่เจ้างูสีฟ้า (AI คู่แข่งแย่งกินผลส้ม)
+            stepRival(now) {
+                // กรณีกำลังรอเกิดใหม่หลังชนสิ่งกีดขวาง
+                if (this.rivalSnake.length === 0) {
+                    if (now >= this.rivalRespawnAt) {
+                        // หาจุดเกิดใหม่ที่ปลอดภัยห่างจากหัวงูผู้เล่น
+                        const pHead = this.snake[0];
+                        const candidates = [
+                            { x: 15, y: 4, dir: { x: -1, y: 0 } },
+                            { x: 15, y: 15, dir: { x: -1, y: 0 } },
+                            { x: 4, y: 15, dir: { x: 1, y: 0 } },
+                            { x: 4, y: 4, dir: { x: 1, y: 0 } }
+                        ];
+
+                        let chosen = null;
+                        for (const cand of candidates) {
+                            const cells = [
+                                { x: cand.x, y: cand.y },
+                                { x: cand.x - cand.dir.x, y: cand.y },
+                                { x: cand.x - cand.dir.x * 2, y: cand.y }
+                            ];
+                            const distToPlayer = Math.abs(cand.x - pHead.x) + Math.abs(cand.y - pHead.y);
+                            const blocked = distToPlayer < 5 || cells.some(c =>
+                                this.snake.some(s => s.x === c.x && s.y === c.y) ||
+                                this.enemies.some(e => e.x === c.x && e.y === c.y)
+                            );
+                            if (!blocked) {
+                                chosen = cand;
+                                break;
+                            }
+                        }
+
+                        if (chosen) {
+                            this.rivalSnake = [
+                                { x: chosen.x, y: chosen.y },
+                                { x: chosen.x - chosen.dir.x, y: chosen.y },
+                                { x: chosen.x - chosen.dir.x * 2, y: chosen.y }
+                            ];
+                            this.rivalDirection = { ...chosen.dir };
+                            this.createEatEffects(chosen.x, chosen.y, '#38bdf8', 'งูฟ้ามาแล้ว!');
+                        } else {
+                            this.rivalRespawnAt = now + 500;
+                        }
+                    }
+                    return;
+                }
+
+                const rHead = this.rivalSnake[0];
+                const allDirs = [
+                    { x: 1, y: 0 },
+                    { x: -1, y: 0 },
+                    { x: 0, y: 1 },
+                    { x: 0, y: -1 }
+                ];
+
+                // กรองทิศทางที่ปลอดภัยสำหรับงูคู่แข่ง (ไม่หันกลับ 180 องศา และไม่ชนสิ่งกีดขวาง)
+                const safeDirs = allDirs.filter(d => {
+                    if (d.x + this.rivalDirection.x === 0 && d.y + this.rivalDirection.y === 0) return false;
+                    const nx = rHead.x + d.x;
+                    const ny = rHead.y + d.y;
+                    if (nx < 0 || nx >= this.gridSize || ny < 0 || ny >= this.gridSize) return false;
+                    if (this.snake.some(seg => seg.x === nx && seg.y === ny)) return false;
+                    if (this.rivalSnake.slice(0, this.rivalSnake.length - 1).some(seg => seg.x === nx && seg.y === ny)) return false;
+                    if (this.enemies.some(e => e.x === nx && e.y === ny)) return false;
+                    return true;
+                });
+
+                // หากไม่มีทางปลอดภัยเลย ให้ลองหาทางที่ไม่หันกลับหลังเพื่อจำลองการชนขอบ/สิ่งกีดขวาง
+                let chosenDir = this.rivalDirection;
+                if (safeDirs.length > 0) {
+                    // เลือกเป้าหมายที่ใกล้ที่สุด (ผลส้ม หรือส้มทองคำ)
+                    const targets = [...this.oranges];
+                    if (this.goldenOrange) {
+                        targets.push({ x: this.goldenOrange.x, y: this.goldenOrange.y });
+                    }
+
+                    let bestTarget = targets[0] || { x: 10, y: 10 };
+                    let minTargetDist = Infinity;
+                    targets.forEach(t => {
+                        const dist = Math.abs(t.x - rHead.x) + Math.abs(t.y - rHead.y);
+                        if (dist < minTargetDist) {
+                            minTargetDist = dist;
+                            bestTarget = t;
+                        }
+                    });
+
+                    // จัดอันดับทิศทางที่เข้าใกล้เป้าหมายมากที่สุด
+                    safeDirs.sort((a, b) => {
+                        const distA = Math.abs((rHead.x + a.x) - bestTarget.x) + Math.abs((rHead.y + a.y) - bestTarget.y);
+                        const distB = Math.abs((rHead.x + b.x) - bestTarget.x) + Math.abs((rHead.y + b.y) - bestTarget.y);
+                        return distA - distB;
+                    });
+
+                    // มีโอกาส 14% ที่จะเลี้ยวผิดจังหวะเล็กน้อยเพื่อให้ผู้เล่นแซงแย่งส้มได้สนุก
+                    if (safeDirs.length > 1 && Math.random() < 0.14) {
+                        chosenDir = safeDirs[1];
+                    } else {
+                        chosenDir = safeDirs[0];
+                    }
+                }
+
+                this.rivalDirection = chosenDir;
+                const nextHead = {
+                    x: rHead.x + chosenDir.x,
+                    y: rHead.y + chosenDir.y
+                };
+
+                // ตรวจสอบว่าก้าวถัดไปของงูคู่แข่งชนขอบ สิ่งกีดขวาง หรืองูผู้เล่นหรือไม่
+                const hitWall = nextHead.x < 0 || nextHead.x >= this.gridSize || nextHead.y < 0 || nextHead.y >= this.gridSize;
+                const hitPlayerBody = this.snake.slice(1).some(seg => seg.x === nextHead.x && seg.y === nextHead.y);
+                const hitSelf = this.rivalSnake.slice(0, this.rivalSnake.length - 1).some(seg => seg.x === nextHead.x && seg.y === nextHead.y);
+                const hitEnemy = this.enemies.some(e => e.x === nextHead.x && e.y === nextHead.y);
+
+                if (hitWall || hitPlayerBody || hitSelf || hitEnemy) {
+                    this.crashRivalSnake(now, 'งูฟ้าชน! +15');
+                    return;
+                }
+
+                // ตรวจสอบการชนประสานงากับหัวงูผู้เล่น
+                const playerHead = this.snake[0];
+                if (nextHead.x === playerHead.x && nextHead.y === playerHead.y) {
+                    if (this.snake.length >= this.rivalSnake.length) {
+                        this.crashRivalSnake(now, 'ชนชนะ! +15');
+                    } else {
+                        this.triggerGameOver('ชนประสานงากับเจ้างูสีฟ้าที่ตัวใหญ่กว่า!');
+                    }
+                    return;
+                }
+
+                // ขยับหัวงูคู่แข่ง
+                this.rivalSnake.unshift(nextHead);
+
+                const eatenOrangeIdx = this.oranges.findIndex(o => o.x === nextHead.x && o.y === nextHead.y);
+                const ateGolden = this.goldenOrange && nextHead.x === this.goldenOrange.x && nextHead.y === this.goldenOrange.y;
+
+                if (eatenOrangeIdx !== -1) {
+                    this.rivalScore += 10;
+                    this.sound.playRivalEat();
+                    this.createEatEffects(nextHead.x, nextHead.y, '#38bdf8', 'งูฟ้า +10');
+                    this.spawnOrange(eatenOrangeIdx);
+                } else if (ateGolden) {
+                    this.rivalScore += 30;
+                    this.sound.playRivalEat();
+                    this.createEatEffects(nextHead.x, nextHead.y, '#38bdf8', 'งูฟ้า +30!');
+                    const rTail = this.rivalSnake[this.rivalSnake.length - 1];
+                    this.rivalSnake.push({ x: rTail.x, y: rTail.y });
+                    this.goldenOrange = null;
+                } else {
+                    this.rivalSnake.pop();
+                }
+            }
+
+            // จบเกมและแสดงหน้าสรุปผล
+            triggerGameOver(reasonText) {
+                this.state = 'GAMEOVER';
+                this.sound.playGameOver();
+
+                // สร้างเอฟเฟกต์สั่นเบาๆ ที่กรอบเกม
+                const frame = document.querySelector('.game-board-frame');
+                frame.animate([
+                    { transform: 'translateX(0px)' },
+                    { transform: 'translateX(-8px)' },
+                    { transform: 'translateX(8px)' },
+                    { transform: 'translateX(-5px)' },
+                    { transform: 'translateX(5px)' },
+                    { transform: 'translateX(0px)' }
+                ], { duration: 320, easing: 'ease-out' });
+
+                document.getElementById('gameOverReason').textContent = reasonText;
+                document.getElementById('finalScore').textContent = this.score;
+                document.getElementById('finalOranges').textContent = this.orangesEaten;
+
+                const vsBanner = document.getElementById('vsResultBanner');
+                const newRecordBadge = document.getElementById('newRecordBadge');
+
+                if (this.gameMode === 'VS') {
+                    document.getElementById('finalScoreLabel').textContent = 'คะแนนเรา';
+                    document.getElementById('finalThirdLabel').textContent = 'คะแนนงูฟ้า';
+                    document.getElementById('finalLength').textContent = this.rivalScore;
+                    document.getElementById('finalLength').className = 'text-xl font-extrabold text-sky-400';
+
+                    vsBanner.classList.remove('hidden');
+                    if (this.score > this.rivalScore) {
+                        vsBanner.textContent = `🏆 ยอดเยี่ยม! คุณชนะเจ้างูสีฟ้า (${this.score} ต่อ ${this.rivalScore})`;
+                        vsBanner.className = 'mb-3 px-4 py-1.5 rounded-full text-xs font-extrabold border bg-amber-400/20 border-amber-300 text-amber-300';
+                    } else if (this.score < this.rivalScore) {
+                        vsBanner.textContent = `🐍 เจ้างูสีฟ้านำอยู่ (${this.rivalScore} ต่อ ${this.score}) ลองแก้มือใหม่!`;
+                        vsBanner.className = 'mb-3 px-4 py-1.5 rounded-full text-xs font-extrabold border bg-sky-400/20 border-sky-300 text-sky-300';
+                    } else {
+                        vsBanner.textContent = `🤝 เสมอกันอย่างสูสี (${this.score} ต่อ ${this.rivalScore})!`;
+                        vsBanner.className = 'mb-3 px-4 py-1.5 rounded-full text-xs font-extrabold border bg-emerald-400/20 border-emerald-300 text-emerald-300';
+                    }
+                    newRecordBadge.classList.add('hidden');
+                } else {
+                    document.getElementById('finalScoreLabel').textContent = 'คะแนนรวม';
+                    document.getElementById('finalThirdLabel').textContent = 'ความยาว';
+                    document.getElementById('finalLength').textContent = this.snake.length;
+                    document.getElementById('finalLength').className = 'text-xl font-extrabold text-lime-300';
+                    vsBanner.classList.add('hidden');
+
+                    if (this.score > 0 && this.score >= this.highScore) {
+                        newRecordBadge.classList.remove('hidden');
+                    } else {
+                        newRecordBadge.classList.add('hidden');
+                    }
+                }
+
+                const overlay = document.getElementById('gameOverOverlay');
+                overlay.classList.remove('hidden');
+                overlay.classList.add('flex');
+            }
+
+            // อัปเดตตัวเลขคะแนนและความยาวบนหน้าจอ
+            updateHUD() {
+                document.getElementById('scoreDisplay').textContent = this.score;
+                document.getElementById('lengthDisplay').textContent = this.snake.length || 3;
+
+                const scoreLabel = document.getElementById('scoreLabel');
+                const thirdLabel = document.getElementById('thirdStatLabel');
+                const thirdValue = document.getElementById('highScoreDisplay');
+
+                if (this.gameMode === 'VS') {
+                    scoreLabel.textContent = 'เรา (งูเขียว)';
+                    thirdLabel.textContent = 'คู่แข่ง (งูฟ้า)';
+                    thirdValue.textContent = this.rivalScore;
+                    thirdValue.className = 'text-lg sm:text-xl font-extrabold text-sky-400 leading-tight';
+                } else {
+                    scoreLabel.textContent = 'คะแนน';
+                    thirdLabel.textContent = 'สถิติสูงสุด';
+                    thirdValue.textContent = this.highScore;
+                    thirdValue.className = 'text-lg sm:text-xl font-extrabold text-white leading-tight';
+                }
+            }
+
+            // สร้างเอฟเฟกต์อนุภาคกระจายและข้อความคะแนนลอยขึ้นบนกระดาน
+            createEatEffects(gridX, gridY, color, text) {
+                const cs = this.cellSize;
+                const cx = (gridX + 0.5) * cs;
+                const cy = (gridY + 0.5) * cs;
+
+                for (let i = 0; i < 12; i++) {
+                    const angle = (Math.PI * 2 * i) / 12 + (Math.random() - 0.5) * 0.4;
+                    const speed = 1.2 + Math.random() * 2.4;
+                    this.particles.push({
+                        x: cx,
+                        y: cy,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        radius: Math.max(2, cs * (0.08 + Math.random() * 0.08)),
+                        color: color,
+                        alpha: 1
+                    });
+                }
+
+                if (text) {
+                    this.floatingTexts.push({
+                        x: cx,
+                        y: cy - cs * 0.2,
+                        vy: -0.9,
+                        text: text,
+                        color: color,
+                        alpha: 1
+                    });
+                }
+            }
+
+            // อัปเดตแอนิเมชันของอนุภาคและข้อความคะแนนลอยขึ้น
+            updateEffects() {
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vx *= 0.94;
+                    p.vy *= 0.94;
+                    p.alpha -= 0.035;
+                    if (p.alpha <= 0) {
+                        this.particles.splice(i, 1);
+                    }
+                }
+
+                for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+                    const ft = this.floatingTexts[i];
+                    ft.y += ft.vy;
+                    ft.alpha -= 0.025;
+                    if (ft.alpha <= 0) {
+                        this.floatingTexts.splice(i, 1);
+                    }
+                }
+            }
+
+            // วาดพื้นหลังตารางสวนส้มลายหมากรุกสีเขียวสดใส
+            drawBackground() {
+                const cs = this.cellSize;
+                for (let row = 0; row < this.gridSize; row++) {
+                    for (let col = 0; col < this.gridSize; col++) {
+                        const isEven = (row + col) % 2 === 0;
+                        this.ctx.fillStyle = isEven ? '#d8f3dc' : '#c7ecd0';
+                        this.ctx.fillRect(col * cs, row * cs, cs + 0.5, cs + 0.5);
+                    }
+                }
+            }
+
+            // วาดผลส้มปกติและส้มทองคำโบนัสพร้อมใบไม้และแสงเงา
+            drawOrange(gridX, gridY, now, isGolden = false) {
+                const cs = this.cellSize;
+                const cx = (gridX + 0.5) * cs;
+                const cy = (gridY + 0.5) * cs;
+                const pulse = 1 + Math.sin(now * 0.008) * 0.06;
+                const radius = cs * 0.39 * pulse;
+
+                this.ctx.save();
+
+                // เงาใต้ผลส้ม
+                this.ctx.fillStyle = 'rgba(27, 67, 50, 0.2)';
+                this.ctx.beginPath();
+                this.ctx.ellipse(cx, cy + radius * 0.92, radius * 0.8, radius * 0.35, 0, 0, Math.PI * 2);
+                this.ctx.fill();
+
+                // ไล่เฉดสีผลส้ม
+                const grad = this.ctx.createRadialGradient(
+                    cx - radius * 0.3,
+                    cy - radius * 0.3,
+                    radius * 0.1,
+                    cx,
+                    cy + 1,
+                    radius
+                );
+
+                if (isGolden) {
+                    grad.addColorStop(0, '#fef9c3');
+                    grad.addColorStop(0.45, '#facc15');
+                    grad.addColorStop(1, '#ca8a04');
+                } else {
+                    grad.addColorStop(0, '#ffbf69');
+                    grad.addColorStop(0.5, '#ff9f1c');
+                    grad.addColorStop(1, '#e85d04');
+                }
+
+                this.ctx.fillStyle = grad;
+                this.ctx.beginPath();
+                this.ctx.arc(cx, cy + 1, radius, 0, Math.PI * 2);
+                this.ctx.fill();
+
+                // แสงสะท้อนมันวาวบนผิวส้ม
+                this.ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+                this.ctx.beginPath();
+                this.ctx.ellipse(
+                    cx - radius * 0.32,
+                    cy - radius * 0.28,
+                    radius * 0.24,
+                    radius * 0.14,
+                    -Math.PI / 5,
+                    0,
+                    Math.PI * 2
+                );
+                this.ctx.fill();
+
+                // ก้านและใบสีเขียวด้านบน
+                this.ctx.strokeStyle = '#582f0e';
+                this.ctx.lineWidth = Math.max(1.8, cs * 0.08);
+                this.ctx.lineCap = 'round';
+                this.ctx.beginPath();
+                this.ctx.moveTo(cx, cy - radius * 0.85);
+                this.ctx.quadraticCurveTo(cx + radius * 0.1, cy - radius * 1.2, cx + radius * 0.28, cy - radius * 1.25);
+                this.ctx.stroke();
+
+                this.ctx.fillStyle = '#2d6a4f';
+                this.ctx.beginPath();
+                this.ctx.ellipse(
+                    cx + radius * 0.36,
+                    cy - radius * 0.98,
+                    radius * 0.34,
+                    radius * 0.18,
+                    -Math.PI / 6,
+                    0,
+                    Math.PI * 2
+                );
+                this.ctx.fill();
+
+                // วงแหวนจับเวลาถอยหลังรอบส้มทองคำ
+                if (isGolden && this.goldenOrange) {
+                    const remaining = Math.max(0, this.goldenOrange.expiresAt - now);
+                    const ratio = remaining / this.goldenOrange.duration;
+                    this.ctx.strokeStyle = '#ca8a04';
+                    this.ctx.lineWidth = 2.5;
+                    this.ctx.beginPath();
+                    this.ctx.arc(cx, cy + 1, radius + 4, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * ratio));
+                    this.ctx.stroke();
+                }
+
+                this.ctx.restore();
+            }
+
+            // วาดวงสัญญาณเตือนบนพื้นหญ้าก่อนที่ศัตรูจะโผล่ออกมา
+            drawEnemyWarnings(now) {
+                const cs = this.cellSize;
+                this.enemyWarnings.forEach(warn => {
+                    const cx = (warn.x + 0.5) * cs;
+                    const cy = (warn.y + 0.5) * cs;
+                    const pulse = 0.5 + 0.5 * Math.sin(now * 0.02);
+
+                    this.ctx.save();
+                    this.ctx.fillStyle = `rgba(244, 63, 94, ${0.18 + pulse * 0.22})`;
+                    this.ctx.beginPath();
+                    this.ctx.arc(cx, cy, cs * 0.44, 0, Math.PI * 2);
+                    this.ctx.fill();
+
+                    this.ctx.strokeStyle = `rgba(225, 29, 72, ${0.55 + pulse * 0.45})`;
+                    this.ctx.lineWidth = 2;
+                    this.ctx.setLineDash([4, 3]);
+                    this.ctx.beginPath();
+                    this.ctx.arc(cx, cy, cs * (0.34 + pulse * 0.1), 0, Math.PI * 2);
+                    this.ctx.stroke();
+
+                    // เครื่องหมายตกใจสีแดงตรงกลาง
+                    this.ctx.setLineDash([]);
+                    this.ctx.fillStyle = '#be123c';
+                    this.ctx.font = `800 ${Math.max(12, Math.round(cs * 0.55))}px Prompt, sans-serif`;
+                    this.ctx.textAlign = 'center';
+                    this.ctx.textBaseline = 'middle';
+                    this.ctx.fillText('!', cx, cy + 1);
+                    this.ctx.restore();
+                });
+            }
+
+            // วาดศัตรู (เจ้าด้วงหนามสีแดงเข้มพร้อมเขี้ยวและขาขยับได้)
+            drawEnemies(now) {
+                const cs = this.cellSize;
+
+                this.enemies.forEach((enemy, idx) => {
+                    const cx = (enemy.x + 0.5) * cs;
+                    const cy = (enemy.y + 0.5) * cs;
+                    const radius = cs * 0.42;
+                    const angle = Math.atan2(enemy.dir.y, enemy.dir.x);
+                    const legWiggle = Math.sin(now * 0.022 + idx) * 0.22;
+
+                    this.ctx.save();
+                    this.ctx.translate(cx, cy);
+
+                    // เงาใต้ตัวด้วงหนาม
+                    this.ctx.fillStyle = 'rgba(27, 67, 50, 0.28)';
+                    this.ctx.beginPath();
+                    this.ctx.ellipse(0, cs * 0.16, radius * 0.95, radius * 0.65, 0, 0, Math.PI * 2);
+                    this.ctx.fill();
+
+                    // หมุนตามทิศทางที่เจ้าด้วงกำลังเดิน
+                    this.ctx.rotate(angle);
+
+                    // วาดขา 6 ข้างที่ขยับสลับจังหวะ
+                    this.ctx.strokeStyle = '#3b0712';
+                    this.ctx.lineWidth = Math.max(2, cs * 0.08);
+                    this.ctx.lineCap = 'round';
+                    [-0.45, 0, 0.45].forEach((offsetX, legIdx) => {
+                        const dirSign = legIdx % 2 === 0 ? 1 : -1;
+                        const swing = legWiggle * dirSign;
+                        this.ctx.beginPath();
+                        this.ctx.moveTo(radius * offsetX, -radius * 0.5);
+                        this.ctx.lineTo(radius * (offsetX + swing), -radius * 1.08);
+                        this.ctx.moveTo(radius * offsetX, radius * 0.5);
+                        this.ctx.lineTo(radius * (offsetX - swing), radius * 1.08);
+                        this.ctx.stroke();
+                    });
+
+                    // เขี้ยวคีมคู่ด้านหน้า
+                    this.ctx.fillStyle = '#fef08a';
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(radius * 0.72, -radius * 0.32);
+                    this.ctx.lineTo(radius * 1.24, -radius * 0.14);
+                    this.ctx.lineTo(radius * 0.85, -radius * 0.05);
+                    this.ctx.closePath();
+                    this.ctx.fill();
+
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(radius * 0.72, radius * 0.32);
+                    this.ctx.lineTo(radius * 1.24, radius * 0.14);
+                    this.ctx.lineTo(radius * 0.85, radius * 0.05);
+                    this.ctx.closePath();
+                    this.ctx.fill();
+
+                    // กระดองด้วงสีแดงเข้มไล่เฉด
+                    const shellGrad = this.ctx.createRadialGradient(-radius * 0.2, -radius * 0.2, radius * 0.1, 0, 0, radius);
+                    shellGrad.addColorStop(0, '#fb7185');
+                    shellGrad.addColorStop(0.5, '#e11d48');
+                    shellGrad.addColorStop(1, '#881337');
+
+                    this.ctx.fillStyle = shellGrad;
+                    this.ctx.beginPath();
+                    this.ctx.arc(0, 0, radius * 0.92, 0, Math.PI * 2);
+                    this.ctx.fill();
+
+                    // เส้นแบ่งปีกกระดอง
+                    this.ctx.strokeStyle = '#4c0519';
+                    this.ctx.lineWidth = Math.max(1.5, cs * 0.06);
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(-radius * 0.88, 0);
+                    this.ctx.lineTo(radius * 0.45, 0);
+                    this.ctx.stroke();
+
+                    // หนามแหลมสีทองบนกระดอง
+                    this.ctx.fillStyle = '#fde047';
+                    const spikes = [
+                        { x: -radius * 0.35, y: -radius * 0.38 },
+                        { x: -radius * 0.35, y: radius * 0.38 },
+                        { x: radius * 0.1, y: -radius * 0.42 },
+                        { x: radius * 0.1, y: radius * 0.42 }
+                    ];
+                    spikes.forEach(sp => {
+                        this.ctx.beginPath();
+                        this.ctx.arc(sp.x, sp.y, radius * 0.15, 0, Math.PI * 2);
+                        this.ctx.fill();
+                    });
+
+                    // ดวงตาดุดันสีเหลืองเรืองแสง
+                    this.ctx.fillStyle = '#fef08a';
+                    this.ctx.beginPath();
+                    this.ctx.arc(radius * 0.56, -radius * 0.28, radius * 0.16, 0, Math.PI * 2);
+                    this.ctx.arc(radius * 0.56, radius * 0.28, radius * 0.16, 0, Math.PI * 2);
+                    this.ctx.fill();
+
+                    this.ctx.fillStyle = '#090d16';
+                    this.ctx.beginPath();
+                    this.ctx.arc(radius * 0.61, -radius * 0.28, radius * 0.08, 0, Math.PI * 2);
+                    this.ctx.arc(radius * 0.61, radius * 0.28, radius * 0.08, 0, Math.PI * 2);
+                    this.ctx.fill();
+
+                    this.ctx.restore();
+                });
+            }
+
+            // วาดตัวงูแบบน่ารัก มีไล่เฉดสีจากหัวจรดหาง ดวงตา และลิ้นแฉก
+            drawSnake(now) {
+                this.drawSnakeEntity(this.snake, this.direction, now, {
+                    head: '#1b4332',
+                    bodyEven: '#2d6a4f',
+                    bodyOdd: '#40916c',
+                    spot: 'rgba(183, 228, 199, 0.45)',
+                    tongue: '#ef4444'
+                });
+            }
+
+            // วาดเจ้างูสีฟ้าคู่แข่ง (โหมด VS)
+            drawRivalSnake(now) {
+                if (this.gameMode !== 'VS' || this.rivalSnake.length === 0) return;
+                this.drawSnakeEntity(this.rivalSnake, this.rivalDirection, now + 400, {
+                    head: '#0369a1',
+                    bodyEven: '#0284c7',
+                    bodyOdd: '#0ea5e9',
+                    spot: 'rgba(186, 230, 253, 0.5)',
+                    tongue: '#fb923c'
+                });
+            }
+
+            // ฟังก์ชันวาดงูที่รองรับทั้งงูผู้เล่นและงูคู่แข่ง
+            drawSnakeEntity(segments, dir, now, palette) {
+                if (segments.length === 0) return;
+                const cs = this.cellSize;
+
+                // วาดจากปลายหางมาหาหัว เพื่อให้ปล้องด้านหน้าทับซ้อนอย่างเป็นธรรมชาติ
+                for (let i = segments.length - 1; i >= 0; i--) {
+                    const seg = segments[i];
+                    const cx = (seg.x + 0.5) * cs;
+                    const cy = (seg.y + 0.5) * cs;
+
+                    // คำนวณสัดส่วนความเรียวของลำตัว (หัวใหญ่สุด และค่อยๆ เรียวลงที่ปลายหาง)
+                    const progress = i / Math.max(1, segments.length - 1);
+                    const scale = i === 0 ? 0.46 : Math.max(0.25, 0.43 - progress * 0.16);
+                    const radius = cs * scale;
+
+                    // เงาใต้ลำตัวงู
+                    this.ctx.fillStyle = 'rgba(27, 67, 50, 0.18)';
+                    this.ctx.beginPath();
+                    this.ctx.arc(cx, cy + cs * 0.12, radius, 0, Math.PI * 2);
+                    this.ctx.fill();
+
+                    // สีปล้องลำตัว
+                    if (i === 0) {
+                        this.ctx.fillStyle = palette.head;
+                    } else {
+                        this.ctx.fillStyle = i % 2 === 0 ? palette.bodyEven : palette.bodyOdd;
+                    }
+
+                    this.ctx.beginPath();
+                    this.ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                    this.ctx.fill();
+
+                    // ลวดลายจุดอ่อนๆ บนหลังงู
+                    if (i > 0 && i < segments.length - 1) {
+                        this.ctx.fillStyle = palette.spot;
+                        this.ctx.beginPath();
+                        this.ctx.arc(cx, cy - radius * 0.15, radius * 0.35, 0, Math.PI * 2);
+                        this.ctx.fill();
+                    }
+                }
+
+                // วาดรายละเอียดส่วนหัวงู (ลิ้นแฉก + ดวงตากลมโตมองตามทิศทาง)
+                const head = segments[0];
+                const hx = (head.x + 0.5) * cs;
+                const hy = (head.y + 0.5) * cs;
+                const headRadius = cs * 0.46;
+
+                // แลบลิ้นเป็นจังหวะ
+                const tongueFlick = Math.sin(now * 0.015);
+                if (tongueFlick > 0.2) {
+                    const tongueLen = cs * (0.28 + tongueFlick * 0.18);
+                    const tx = hx + dir.x * (headRadius + tongueLen);
+                    const ty = hy + dir.y * (headRadius + tongueLen);
+
+                    this.ctx.strokeStyle = palette.tongue;
+                    this.ctx.lineWidth = Math.max(1.8, cs * 0.07);
+                    this.ctx.lineCap = 'round';
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(hx + dir.x * headRadius * 0.8, hy + dir.y * headRadius * 0.8);
+                    this.ctx.lineTo(tx, ty);
+                    this.ctx.stroke();
+                }
+
+                // คำนวณตำแหน่งดวงตาซ้าย-ขวาตามทิศที่หันหน้า
+                const perpX = -dir.y;
+                const perpY = dir.x;
+                const forwardOffset = headRadius * 0.28;
+                const sideOffset = headRadius * 0.48;
+                const eyeRadius = cs * 0.13;
+
+                const eyes = [
+                    {
+                        x: hx + dir.x * forwardOffset + perpX * sideOffset,
+                        y: hy + dir.y * forwardOffset + perpY * sideOffset
+                    },
+                    {
+                        x: hx + dir.x * forwardOffset - perpX * sideOffset,
+                        y: hy + dir.y * forwardOffset - perpY * sideOffset
+                    }
+                ];
+
+                eyes.forEach(eye => {
+                    // ตาขาว
+                    this.ctx.fillStyle = '#ffffff';
+                    this.ctx.beginPath();
+                    this.ctx.arc(eye.x, eye.y, eyeRadius, 0, Math.PI * 2);
+                    this.ctx.fill();
+
+                    // ตาดำมองไปข้างหน้า
+                    this.ctx.fillStyle = '#081c15';
+                    this.ctx.beginPath();
+                    this.ctx.arc(
+                        eye.x + dir.x * eyeRadius * 0.35,
+                        eye.y + dir.y * eyeRadius * 0.35,
+                        eyeRadius * 0.55,
+                        0,
+                        Math.PI * 2
+                    );
+                    this.ctx.fill();
+                });
+            }
+
+            // วาดอนุภาคน้ำส้มและข้อความคะแนนลอยขึ้น
+            drawEffects() {
+                this.particles.forEach(p => {
+                    this.ctx.save();
+                    this.ctx.globalAlpha = Math.max(0, p.alpha);
+                    this.ctx.fillStyle = p.color;
+                    this.ctx.beginPath();
+                    this.ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    this.ctx.fill();
+                    this.ctx.restore();
+                });
+
+                this.floatingTexts.forEach(ft => {
+                    this.ctx.save();
+                    this.ctx.globalAlpha = Math.max(0, ft.alpha);
+                    this.ctx.font = `800 ${Math.max(13, Math.round(this.cellSize * 0.62))}px Prompt, sans-serif`;
+                    this.ctx.textAlign = 'center';
+                    this.ctx.strokeStyle = '#081c15';
+                    this.ctx.lineWidth = 3.5;
+                    this.ctx.strokeText(ft.text, ft.x, ft.y);
+                    this.ctx.fillStyle = ft.color;
+                    this.ctx.fillText(ft.text, ft.x, ft.y);
+                    this.ctx.restore();
+                });
+            }
+
+            // วาดทุกองค์ประกอบลงบน Canvas
+            render(now) {
+                this.ctx.clearRect(0, 0, this.boardPixelSize, this.boardPixelSize);
+                this.drawBackground();
+                this.oranges.forEach(orange => {
+                    this.drawOrange(orange.x, orange.y, now, false);
+                });
+
+                if (this.goldenOrange) {
+                    this.drawOrange(this.goldenOrange.x, this.goldenOrange.y, now, true);
+                }
+
+                this.drawEnemyWarnings(now);
+                this.drawEnemies(now);
+                this.drawRivalSnake(now);
+                this.drawSnake(now);
+                this.drawEffects();
+            }
+
+            // ลูปแอนิเมชันหลัก 60 FPS
+            loop(now) {
+                if (this.state === 'PLAYING') {
+                    if (now - this.lastMoveTime >= this.currentMoveInterval) {
+                        this.step(now);
+                        this.lastMoveTime = now;
+                    }
+                    this.updateEffects();
+                }
+
+                this.render(now);
+                requestAnimationFrame((ts) => this.loop(ts));
+            }
+
+            // ผูกเหตุการณ์คีย์บอร์ด, เมาส์, หน้าจอสัมผัส และการปรับขนาดหน้าต่าง
+            bindEvents() {
+                // ปรับขนาด Canvas เมื่อหมุนจอหรือย่อขยายเบราว์เซอร์
+                window.addEventListener('resize', () => this.resizeCanvas());
+
+                // ปุ่มเริ่มเกม / เล่นใหม่
+                document.getElementById('startBtn').addEventListener('click', () => this.startNewGame());
+                document.getElementById('restartBtn').addEventListener('click', () => this.startNewGame());
+                document.getElementById('pauseRestartBtn').addEventListener('click', () => this.startNewGame());
+
+                // ปุ่มหยุดชั่วคราว / เล่นต่อ
+                document.getElementById('pauseBtn').addEventListener('click', () => {
+                    if (this.state === 'PLAYING' || this.state === 'PAUSED') {
+                        this.togglePause();
+                    }
+                });
+                document.getElementById('resumeBtn').addEventListener('click', () => {
+                    if (this.state === 'PAUSED') {
+                        this.togglePause();
+                    }
+                });
+
+                // ปุ่มเปิด-ปิดเสียง
+                document.getElementById('soundToggleBtn').addEventListener('click', () => {
+                    const isOn = this.sound.toggle();
+                    document.getElementById('soundOnIcon').classList.toggle('hidden', !isOn);
+                    document.getElementById('soundOffIcon').classList.toggle('hidden', isOn);
+                });
+
+                // ปุ่มเลือกระดับความเร็วบนหน้าจอเริ่มต้น
+                const speedButtons = document.querySelectorAll('.speed-pill');
+                speedButtons.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        speedButtons.forEach(b => b.classList.remove('selected'));
+                        btn.classList.add('selected');
+                        this.baseMoveInterval = parseInt(btn.dataset.speed, 10) || 125;
+                    });
+                });
+
+                // ปุ่มเลือกโหมดการเล่น (เล่นคนเดียว / แข่งกับงูฟ้า)
+                const modeButtons = document.querySelectorAll('.mode-pill');
+                const modeDesc = document.getElementById('modeDescText');
+                modeButtons.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        modeButtons.forEach(b => b.classList.remove('selected'));
+                        btn.classList.add('selected');
+                        this.gameMode = btn.dataset.mode === 'VS' ? 'VS' : 'SOLO';
+
+                        if (this.gameMode === 'VS') {
+                            modeDesc.innerHTML = 'แข่งกันกิน <span class="text-amber-300 font-semibold">ผลส้ม</span> กับ <span class="text-sky-300 font-semibold">เจ้างูสีฟ้า</span> ใครทำคะแนนได้มากกว่าเป็นผู้ชนะ! (ถ้างูเราตัวใหญ่กว่าจะชนตัดหน้าได้)';
+                        } else {
+                            modeDesc.innerHTML = 'กิน <span class="text-amber-300 font-semibold">ผลส้ม</span> เพื่อเพิ่มคะแนนและขยายตัวให้ยาวขึ้น ระวังขอบสนาม หางตัวเอง และ <span class="text-rose-300 font-semibold">เจ้าด้วงหนาม</span>!';
+                        }
+                        this.updateHUD();
+                    });
+                });
+
+                // ควบคุมด้วยคีย์บอร์ด (Arrow Keys, WASD, Space)
+                window.addEventListener('keydown', (e) => {
+                    const key = e.key;
+                    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(key)) {
+                        e.preventDefault(); // ป้องกันหน้าเว็บเลื่อนขึ้นลงตามปุ่มลูกศร
+                    }
+
+                    if (key === 'ArrowUp' || key === 'w' || key === 'W') {
+                        this.queueDirection('UP');
+                        this.flashDpad('btnUp');
+                    } else if (key === 'ArrowDown' || key === 's' || key === 'S') {
+                        this.queueDirection('DOWN');
+                        this.flashDpad('btnDown');
+                    } else if (key === 'ArrowLeft' || key === 'a' || key === 'A') {
+                        this.queueDirection('LEFT');
+                        this.flashDpad('btnLeft');
+                    } else if (key === 'ArrowRight' || key === 'd' || key === 'D') {
+                        this.queueDirection('RIGHT');
+                        this.flashDpad('btnRight');
+                    } else if (key === ' ' || key === 'p' || key === 'P') {
+                        if (this.state === 'PLAYING' || this.state === 'PAUSED') {
+                            this.togglePause();
+                        }
+                    } else if (key === 'Enter' && (this.state === 'START' || this.state === 'GAMEOVER')) {
+                        this.startNewGame();
+                    }
+                });
+
+                // ปุ่ม D-Pad บนหน้าจอ (รองรับทั้งการแตะบนมือถือและคลิกเมาส์)
+                const dpadButtons = document.querySelectorAll('.dpad-btn');
+                dpadButtons.forEach(btn => {
+                    const dir = btn.dataset.dir;
+                    // ใช้ pointerdown เพื่อตอบสนองทันทีโดยไม่มีดีเลย์ 300ms บนมือถือ
+                    btn.addEventListener('pointerdown', (e) => {
+                        e.preventDefault();
+                        this.queueDirection(dir);
+                    });
+                });
+
+                // ควบคุมด้วยการปัดนิ้ว (Swipe) บนกระดานเกม
+                this.canvas.addEventListener('touchstart', (e) => {
+                    if (e.touches.length > 0) {
+                        this.touchStartX = e.touches[0].clientX;
+                        this.touchStartY = e.touches[0].clientY;
+                    }
+                }, { passive: true });
+
+                this.canvas.addEventListener('touchmove', (e) => {
+                    if (this.state === 'PLAYING') {
+                        e.preventDefault();
+                    }
+                }, { passive: false });
+
+                this.canvas.addEventListener('touchend', (e) => {
+                    if (this.state !== 'PLAYING' || e.changedTouches.length === 0) return;
+
+                    const dx = e.changedTouches[0].clientX - this.touchStartX;
+                    const dy = e.changedTouches[0].clientY - this.touchStartY;
+                    const minSwipeDistance = 22; // ระยะปัดขั้นต่ำ (พิกเซล)
+
+                    if (Math.abs(dx) > Math.abs(dy)) {
+                        if (Math.abs(dx) > minSwipeDistance) {
+                            this.queueDirection(dx > 0 ? 'RIGHT' : 'LEFT');
+                        }
+                    } else {
+                        if (Math.abs(dy) > minSwipeDistance) {
+                            this.queueDirection(dy > 0 ? 'DOWN' : 'UP');
+                        }
+                    }
+                }, { passive: true });
+            }
+
+            // แสดงเอฟเฟกต์ปุ่ม D-Pad ยุบตัวเมื่อกดจากคีย์บอร์ด
+            flashDpad(btnId) {
+                const btn = document.getElementById(btnId);
+                if (!btn) return;
+                btn.classList.add('active-press');
+                setTimeout(() => btn.classList.remove('active-press'), 110);
+            }
+        }
+
+        // เริ่มต้นเกมเมื่อโหลดหน้าเว็บเสร็จสมบูรณ์
+        window.onload = function () {
+            window.snakeGame = new SnakeOrangeGame();
+        };
+    </script>
+</body>
+</html>
